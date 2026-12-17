@@ -4,6 +4,9 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
+import android.speech.RecognizerIntent;
+import android.speech.tts.TextToSpeech;
+import android.content.Intent;
 import android.net.DhcpInfo;
 import android.net.wifi.WifiManager;
 import android.net.Uri;
@@ -25,6 +28,7 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.util.ArrayList;
+import java.util.Locale;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -50,6 +54,8 @@ public class MainActivity extends Activity {
     private final ExecutorService scanner = Executors.newFixedThreadPool(24);
     private final List<Device> devices = new ArrayList<>();
     private volatile boolean scanning = false;
+    private static final int SPEECH_REQUEST = 42;
+    private TextToSpeech tts;
 
     private static class Device {
         String name;
@@ -70,6 +76,7 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
+        tts = new TextToSpeech(this, result -> { if (result == TextToSpeech.SUCCESS) tts.setLanguage(Locale.getDefault()); });
         loadDevices();
         buildScreen();
         renderDevices();
@@ -107,6 +114,12 @@ public class MainActivity extends Activity {
         addParams.leftMargin = dp(8);
         actions.addView(add, addParams);
         root.addView(actions);
+
+        Button voice = button("🎙 TALK TO BITS AI");
+        voice.setOnClickListener(v -> listen());
+        LinearLayout.LayoutParams voiceParams = new LinearLayout.LayoutParams(-1, dp(46));
+        voiceParams.topMargin = dp(8);
+        root.addView(voice, voiceParams);
 
         status = text("Ready. Automatic discovery checks your local Wi-Fi subnet for common device services.", 13, MUTED, false);
         status.setPadding(0, dp(14), 0, dp(16));
@@ -148,6 +161,43 @@ public class MainActivity extends Activity {
 
     private int dp(int value) {
         return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
+    }
+
+
+    private void listen() {
+        Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        intent.putExtra(RecognizerIntent.EXTRA_PROMPT, "Say: scan devices, add device, or help");
+        try {
+            startActivityForResult(intent, SPEECH_REQUEST);
+        } catch (Exception e) {
+            status.setText("Speech recognition is not available on this tablet.");
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == SPEECH_REQUEST && resultCode == RESULT_OK && data != null) {
+            ArrayList<String> matches = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
+            if (matches != null && !matches.isEmpty()) {
+                String command = matches.get(0).toLowerCase(Locale.ROOT);
+                if (command.contains("scan") || command.contains("discover")) {
+                    speak("Starting device discovery");
+                    discoverDevices();
+                } else if (command.contains("add")) {
+                    speak("Opening manual device setup");
+                    showAddDialog();
+                } else {
+                    status.setText("Voice commands: say scan devices, add device, or help.");
+                    speak("You can say scan devices or add device. Device actions will be added after each device integration is configured.");
+                }
+            }
+        }
+    }
+
+    private void speak(String message) {
+        if (tts != null) tts.speak(message, TextToSpeech.QUEUE_FLUSH, null, "bits-voice");
     }
 
     private void loadDevices() {
@@ -430,6 +480,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         scanner.shutdownNow();
+        if (tts != null) { tts.stop(); tts.shutdown(); }
         super.onDestroy();
     }
 }
