@@ -187,7 +187,7 @@ public class MainActivity extends Activity {
             deviceList.addView(empty);
             return;
         }
-        Collections.sort(devices, Comparator.comparing(d -> d.name.toLowerCase(Locale.ROOT)));
+        Collections.sort(devices, Comparator.comparing((Device d) -> d.name.toLowerCase(Locale.ROOT)));
         for (final Device d : devices) {
             LinearLayout card = new LinearLayout(this);
             card.setOrientation(LinearLayout.VERTICAL);
@@ -317,6 +317,11 @@ public class MainActivity extends Activity {
         final int first = network + 1;
         final int last = (network | ~mask) - 1;
         final String ownIp = ipv4(ip);
+        final int expectedHosts = Math.max(0, Math.min(254, last - first + 1) - (ip > first && ip < last ? 1 : 0));
+        if (expectedHosts == 0) {
+            status.setText("No other addresses are available to scan on this Wi-Fi segment.");
+            return;
+        }
 
         scanning = true;
         scanButton.setEnabled(false);
@@ -340,7 +345,7 @@ public class MainActivity extends Activity {
                 if (done % 20 == 0) {
                     runOnUiThread(() -> status.setText("Scanning… checked " + done + " addresses; found " + found.get() + " possible devices."));
                 }
-                if (done >= Math.min(254, Math.max(1, last - first + 1))) {
+                if (done >= expectedHosts) {
                     runOnUiThread(() -> finishScan(discovered));
                 }
             });
