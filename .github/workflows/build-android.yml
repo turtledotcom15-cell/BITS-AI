@@ -1,6 +1,6 @@
 name: Build BITS Android APK
 
-on:
+"on":
   push:
     branches: [ main, feature/universal-device-controller ]
   workflow_dispatch:
