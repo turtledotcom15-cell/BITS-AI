@@ -39,7 +39,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 
-// Lightweight local-network device discovery and manual device registry for BITS.
+// Lightweight local-network device discovery and manual device registry for BITS. Android 7+ compatible.
 public class MainActivity extends Activity {
     private static final String PREFS = "bits_devices";
     private static final String KEY_DEVICES = "saved_devices";
