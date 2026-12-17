@@ -317,7 +317,7 @@ public class MainActivity extends Activity {
         final int first = network + 1;
         final int last = (network | ~mask) - 1;
         final String ownIp = ipv4(ip);
-        final int expectedHosts = Math.max(0, Math.min(254, last - first + 1) - (ip > first && ip < last ? 1 : 0));
+        final int expectedHosts = Math.max(0, Math.min(254, last - first + 1) - (ip >= first && ip <= last ? 1 : 0));
         if (expectedHosts == 0) {
             status.setText("No other addresses are available to scan on this Wi-Fi segment.");
             return;
